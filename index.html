@@ -599,7 +599,7 @@ footer a{font-weight:700}
           </aside>
         </div>
 
-        <form class="request-form" id="careRequestForm" novalidate>
+        <form class="request-form" id="careRequestForm" method="post" action="/api/contact" novalidate>
           <h3>Request care or a callback</h3>
           <p class="form-intro">Share a few details and we'll contact you to talk through next steps. Fields marked <span aria-hidden="true">*</span> are required.</p>
 
@@ -750,17 +750,11 @@ footer a{font-weight:700}
 <script>
 (function(){
   /*
-    FORM ENDPOINT CONFIGURATION
-    ---------------------------
-    Paste the live form endpoint here to enable online submissions, e.g.
-      Formspree:  "https://formspree.io/f/YOUR_FORM_ID"
-      Web3Forms:  "https://api.web3forms.com/submit"  (also set FORM_ACCESS_KEY)
-    Leave FORM_ENDPOINT empty until a real endpoint/key is ready: the form
-    will then honestly direct visitors to call or email instead of
-    pretending a request was sent.
+    Cloudflare Pages form endpoint (same origin).
+    The Pages Function at /api/contact receives this JSON POST and stores
+    the request (D1). No third-party form service or access key is used.
   */
-  var FORM_ENDPOINT = "";
-  var FORM_ACCESS_KEY = ""; // Web3Forms access key only; leave empty for Formspree.
+  var FORM_ENDPOINT = "/api/contact";
 
   var form = document.getElementById('careRequestForm');
   if (!form) return;
@@ -837,14 +831,6 @@ footer a{font-weight:700}
       return;
     }
 
-    // No live endpoint configured yet: do not fake a submission.
-    if (!FORM_ENDPOINT) {
-      showStatus('info', directContactHtml(
-        'Thank you — online sending is not switched on yet, so this request has <strong>not</strong> been sent.'));
-      statusBox.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-      return;
-    }
-
     var payload = {
       subject: 'New care request — Nestshire Home Care website',
       full_name: fieldValue('full_name'),
@@ -854,9 +840,9 @@ footer a{font-weight:700}
       preferred_start_timing: fieldValue('preferred_start_timing'),
       city_area: fieldValue('city_area'),
       message: fieldValue('message'),
-      consent_to_contact: 'Yes'
+      consent_to_contact: 'Yes',
+      company_website: fieldValue('company_website')
     };
-    if (FORM_ACCESS_KEY) payload.access_key = FORM_ACCESS_KEY;
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Sending…';
@@ -869,7 +855,8 @@ footer a{font-weight:700}
     }).then(function(res) {
       if (!res.ok) throw new Error('Request failed: ' + res.status);
       return res.json().catch(function(){ return {}; });
-    }).then(function() {
+    }).then(function(data) {
+      if (data && data.ok === false) throw new Error('Request was not accepted');
       form.reset();
       showStatus('success',
         '<strong>Thank you — your request has been sent.</strong> '
